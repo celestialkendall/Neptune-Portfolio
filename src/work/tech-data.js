@@ -124,6 +124,10 @@ export const TECH = [
   { id: 'tensorflow', name: 'TensorFlow', kind: 'framework', devicon: 'tensorflow/tensorflow-original.svg' },
   { id: 'pytorch', name: 'PyTorch', kind: 'framework', devicon: 'pytorch/pytorch-original.svg' },
   { id: 'graphql', name: 'GraphQL', kind: 'framework', devicon: 'graphql/graphql-plain.svg' },
+  { id: 'vite', name: 'Vite', kind: 'tool', devicon: 'vitejs/vitejs-original.svg', aliases: ['Vitejs', 'Vite.js'] },
+  { id: 'gsap', name: 'GSAP', kind: 'framework', si: 'siGsap', aliases: ['GreenSock'] },
+  { id: 'hono', name: 'Hono', kind: 'framework', si: 'siHono' },
+  { id: 'lenis', name: 'Lenis', kind: 'framework' },
   { id: 'wasm', name: 'WebAssembly', kind: 'language', color: '#04133b', devicon: 'wasm/wasm-original.svg', aliases: ['WebAssembly'] },
 
   // ── Tools & platforms ──────────────────────────────────────────────────
