@@ -1,0 +1,25 @@
+{
+  "name": "space-portfolio",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "start": "node server/index.js",
+    "logos": "node scripts/build-logos.mjs"
+  },
+  "dependencies": {
+    "@hono/node-server": "^1.19.19",
+    "devicon": "^2.18.0",
+    "gsap": "^3.13.0",
+    "hono": "^4.13.22",
+    "lenis": "^1.3.28",
+    "simple-icons": "^15.22.0",
+    "three": "^0.180.0"
+  },
+  "devDependencies": {
+    "vite": "^7.1.0"
+  }
+}
