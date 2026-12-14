@@ -1,0 +1,18 @@
+# Cloudflare Workers config. Build: `npm run build`, deploy: `npx wrangler deploy`
+# (or connect the GitHub repo in the Cloudflare dashboard and it deploys on every push).
+name = "neptune-portfolio"
+main = "worker/index.js"
+compatibility_date = "2026-11-01"
+compatibility_flags = ["nodejs_compat"]
+
+[build]
+command = "npm run build"
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]
+not_found_handling = "single-page-application"
+
+[vars]
+STORAGE = "gist"

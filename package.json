@@ -9,7 +9,8 @@
     "preview": "vite preview --host",
     "start": "node server/index.js",
     "logos": "node scripts/build-logos.mjs",
-    "models": "node scripts/optimize-models.mjs"
+    "models": "node scripts/optimize-models.mjs",
+    "deploy:cloudflare": "npm run build && wrangler deploy"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.19",
@@ -25,6 +26,7 @@
     "@gltf-transform/extensions": "^4.5.1",
     "meshoptimizer": "^0.25.0",
     "sharp": "^0.34.5",
-    "vite": "^7.1.0"
+    "vite": "^7.1.0",
+    "wrangler": "^4.173.1"
   }
 }
