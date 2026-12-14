@@ -4,6 +4,8 @@ name = "neptune-portfolio"
 main = "worker/index.js"
 compatibility_date = "2026-11-01"
 compatibility_flags = ["nodejs_compat"]
+# keep the settings you add in the Cloudflare dashboard when a new version deploys
+keep_vars = true
 
 [build]
 command = "npm run build"
