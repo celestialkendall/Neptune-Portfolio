@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vite build",
+    "build": "node scripts/write-build-env.mjs && vite build",
     "preview": "vite preview --host",
     "start": "node server/index.js",
     "logos": "node scripts/build-logos.mjs",

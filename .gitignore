@@ -6,3 +6,4 @@ data/
 
 .wrangler
 .dev.vars
+worker/build-env.js
