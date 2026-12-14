@@ -72,6 +72,12 @@ const intro = $('#intro');
 //  • the window on the MacBook, at the panel's native resolution
 //  • the genie texture, at the viewport's device-pixel resolution
 const windowCanvas = document.createElement('canvas');
+/** The transition image is only needed while the window is flying; free it (CPU + GPU) after. */
+function releaseGenieTexture() {
+  windowCanvas.width = windowCanvas.height = 0;
+  genie.texture.dispose();
+  genie.cardTexture.dispose();
+}
 const viewport = () => [window.innerWidth, window.innerHeight];
 
 function paintMacWindow() {
@@ -174,6 +180,7 @@ async function openPortfolio(src = 'mac') {
   pf.root.inert = false;
   pf.root.setAttribute('aria-hidden', 'false');
   genie.visible = false;
+  releaseGenieTexture();
   stage.paused = true;
   mode = 'open';
   pf.root.querySelector('.light')?.focus({ preventScroll: true });
@@ -229,6 +236,7 @@ async function closePortfolio() {
 
   restoreSource(source);
   genie.visible = false;
+  releaseGenieTexture();
   document.documentElement.classList.remove('is-locked');
   stage.frozen = false;
   lenis.start();
@@ -296,6 +304,19 @@ const pct = $('#loader-pct');
 gsap.ticker.add(() => stage.render());
 
 async function boot() {
+  // 1. Start the 3D models right away (the browser is usually already downloading them: see
+  //    the preload tags vite.config.js adds to <head>).
+  const loadBar = $('#load-bar');
+  const setProgress = (p) => {
+    const v = Math.round(p * 100);
+    pct.textContent = v;
+    loadBar.querySelector('b').style.width = `${v}%`;
+    loadBar.setAttribute('aria-valuenow', String(v));
+  };
+  const models = stage.load(setProgress);
+
+  // 2. Show the heading as soon as the fonts are ready (never wait more than 2.5 s for them),
+  //    over the starfield, while the models finish in the background. No scrolling until then.
   const fonts = Promise.all([
     document.fonts.load('600 64px "Space Grotesk"'),
     document.fonts.load('700 64px "Space Grotesk"'),
@@ -304,9 +325,17 @@ async function boot() {
     document.fonts.load('600 16px Inter'),
     document.fonts.load('400 12px "JetBrains Mono"'),
   ]).catch(() => {});
+  await Promise.race([fonts, new Promise((r) => setTimeout(r, 2500))]);
+  window.scrollTo(0, 0);
+  lenis.scrollTo(0, { immediate: true, force: true });
+  lenis.stop();
+  $('#loader').classList.add('is-done');
+  playTitleIntro();
+  performance.mark('portfolio:heading-visible');
 
-  await Promise.all([stage.load((p) => (pct.textContent = Math.round(p * 100))), fonts]);
-  await document.fonts.ready;
+  // 3. Models ready: paint the device screens, fly the devices in, unlock scrolling.
+  await models;
+  await fonts;
   paintMacWindow();
   phoneScreen.draw(true);
   // keep both clocks honest; the big Mac texture is only re-uploaded when the minute changes
@@ -320,31 +349,36 @@ async function boot() {
     }
   }, 5000);
 
-  $('#loader').classList.add('is-done');
-  // make sure both the page and smooth scrolling really are at the top before the scroll timeline is built
-  window.scrollTo(0, 0);
-  lenis.scrollTo(0, { immediate: true, force: true });
-  playIntro();
+  loadBar.classList.add('is-done');
+  playDevicesIntro();
+  performance.mark('portfolio:3d-ready');
   buildScroll();
+  lenis.start();
   if (['work', 'about', 'experience', 'skills', 'contact'].includes(deepLink)) openPortfolioInstant(deepLink);
 }
 
-function playIntro() {
+function playTitleIntro() {
+  if (reduced) return;
   const chars = titleEl.querySelectorAll('.char');
+  gsap
+    .timeline({ delay: 0.15 })
+    .from('[data-intro-eyebrow]', { opacity: 0, y: 14, duration: 0.9, ease: 'power3.out' }, 0)
+    .from(chars, { yPercent: 115, opacity: 0, filter: 'blur(14px)', duration: 1.2, stagger: 0.04, ease: 'expo.out' }, 0.1)
+    .from('[data-intro-subtitle]', { opacity: 0, y: 14, duration: 0.9, ease: 'power3.out' }, 0.55);
+}
+
+function playDevicesIntro() {
   if (reduced) {
     Object.assign(stage.state, { macIntro: 1, phoneIntro: 1, introCam: 1 });
     gsap.set(cue, { opacity: 1 });
     return;
   }
   gsap
-    .timeline({ delay: 0.25 })
-    .from('[data-intro-eyebrow]', { opacity: 0, y: 14, duration: 0.9, ease: 'power3.out' }, 0)
-    .from(chars, { yPercent: 115, opacity: 0, filter: 'blur(14px)', duration: 1.2, stagger: 0.04, ease: 'expo.out' }, 0.1)
-    .from('[data-intro-subtitle]', { opacity: 0, y: 14, duration: 0.9, ease: 'power3.out' }, 0.55)
-    .to(stage.state, { introCam: 1, duration: 3.6, ease: 'power2.out' }, 0.3)
-    .to(stage.state, { macIntro: 1, duration: 2.8, ease: 'power3.out' }, 0.55)
-    .to(stage.state, { phoneIntro: 1, duration: 2.8, ease: 'power3.out' }, 0.85)
-    .to(cue, { opacity: 1, duration: 1 }, 2.4);
+    .timeline()
+    .to(stage.state, { introCam: 1, duration: 3.4, ease: 'power2.out' }, 0)
+    .to(stage.state, { macIntro: 1, duration: 2.8, ease: 'power3.out' }, 0.1)
+    .to(stage.state, { phoneIntro: 1, duration: 2.8, ease: 'power3.out' }, 0.4)
+    .to(cue, { opacity: 1, duration: 1 }, 1.9);
 }
 
 function buildScroll() {

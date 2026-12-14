@@ -8,7 +8,8 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "start": "node server/index.js",
-    "logos": "node scripts/build-logos.mjs"
+    "logos": "node scripts/build-logos.mjs",
+    "models": "node scripts/optimize-models.mjs"
   },
   "dependencies": {
     "@hono/node-server": "^1.19.19",
@@ -20,6 +21,10 @@
     "three": "^0.180.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "^4.5.1",
+    "@gltf-transform/extensions": "^4.5.1",
+    "meshoptimizer": "^0.25.0",
+    "sharp": "^0.34.5",
     "vite": "^7.1.0"
   }
 }

@@ -2,6 +2,11 @@
 // animation state that the intro + scroll timeline drive.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+// Hashed filenames from the build (e.g. assets/macbook-3f9a1c.glb): cached for a year and
+// re-downloaded only when the model actually changes.
+import MACBOOK_URL from './assets/models/macbook.glb?url';
+import IPHONE_URL from './assets/models/iphone.glb?url';
 
 const lerp = (a, b, t) => a + (b - a) * t;
 const easeOutCubic = (t) => 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3);
@@ -268,6 +273,9 @@ export class Stage {
     // automatically if the GPU can't hold ~45fps. See #pixelRatioCap / #adaptQuality.
     this.prLimit = Infinity;
     this.perf = { last: 0, acc: 0, n: 0 };
+    // model texture images are released after upload (see #uploadAndFreeTextures), so if the
+    // GPU context is lost and restored (rare: driver reset, tab sleeping), start fresh
+    canvas.addEventListener('webglcontextrestored', () => location.reload());
     renderer.setPixelRatio(1);
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -350,9 +358,10 @@ export class Stage {
   }
 
   async load(onProgress) {
-    // Full-quality, uncompressed models (~30 MB together) — progress is reported by bytes.
-    const loader = new GLTFLoader();
-    const bytes = { mac: [0, 25.6e6], phone: [0, 4.1e6] };
+    // Full-quality models, losslessly compressed (scripts/optimize-models.mjs): lossless WebP
+    // textures + meshopt's lossless geometry codec. Progress is reported by bytes.
+    const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+    const bytes = { mac: [0, 15.6e6], phone: [0, 2.8e6] };
     const report = () => {
       const loaded = bytes.mac[0] + bytes.phone[0];
       const total = bytes.mac[1] + bytes.phone[1];
@@ -370,12 +379,40 @@ export class Stage {
           rej,
         ),
       );
-    const [mac, phone] = await Promise.all([load('/models/macbook.glb', 'mac'), load('/models/iphone.glb', 'phone')]);
+    const [mac, phone] = await Promise.all([load(MACBOOK_URL, 'mac'), load(IPHONE_URL, 'phone')]);
     this.#setupMac(mac.scene);
     this.#setupPhone(phone.scene);
     this.resize();
     // compile everything up front so the first scroll doesn't hitch
     this.renderer.compile(this.scene, this.camera);
+    this.#uploadAndFreeTextures([mac.scene, phone.scene]);
+  }
+
+  /**
+   * Upload every model texture to the GPU now, then release the browser's decoded copy of
+   * the image (~60 MB of RAM for the MacBook alone). The GPU keeps the texture; nothing
+   * visible changes. If the GPU context is ever lost, the page reloads to restore it.
+   */
+  #uploadAndFreeTextures(roots) {
+    const seen = new Set();
+    for (const root of roots) {
+      root.traverse((o) => {
+        if (!o.isMesh) return;
+        for (const m of [].concat(o.material)) {
+          for (const k of TEX_SLOTS) {
+            const t = m[k];
+            if (!t?.isTexture || seen.has(t) || t.isCanvasTexture) continue;
+            seen.add(t);
+            this.renderer.initTexture(t);
+            const img = t.image;
+            if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) {
+              img.close();
+              t.image = { width: img.width, height: img.height }; // keep dimensions for three's bookkeeping
+            }
+          }
+        }
+      });
+    }
   }
 
   #setupMac(model) {

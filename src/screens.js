@@ -237,6 +237,18 @@ function softBlur(src, factor) {
   return mid;
 }
 
+/**
+ * The blurred wallpaper the Liquid Glass panels sample. Painted at quarter size (the wallpaper is
+ * resolution-independent and gets blurred anyway), so no full-size copy is ever allocated.
+ */
+function blurredWallpaper(w, h, opts, factor) {
+  const q = makeCanvas(w / 4, h / 4);
+  paintSpaceWallpaper(q.getContext('2d'), q.width, q.height, opts);
+  const blurred = softBlur(q, factor / 4);
+  q.width = q.height = 0;
+  return blurred;
+}
+
 const initialsOf = (name) =>
   name
     .split(/\s+/)
@@ -360,15 +372,12 @@ export class MacScreen {
     this.texture.flipY = false; // glTF UV convention
     this.texture.anisotropy = 16;
     this.texture.center.set(0.5, 0.5); // so the wake-up zoom scales from the middle
-    this.wallpaper = makeCanvas(this.canvas.width, this.canvas.height);
-    paintSpaceWallpaper(this.wallpaper.getContext('2d'), this.wallpaper.width, this.wallpaper.height, {
-      seed: 21,
-      planetY: 1.62,
-      planetR: 0.82,
-      cx: 0.62,
-    });
-    this.wallBlur = softBlur(this.wallpaper, 22);
-    this.windowCanvas = document.createElement('canvas');
+    // The wallpaper is deterministic (seeded), so it's redrawn straight into the panel on each
+    // draw instead of keeping a second full-size copy in memory (~39 MB at 4K). Only the small
+    // blurred version the Liquid Glass needs is kept.
+    this.wallpaperOpts = { seed: 21, planetY: 1.62, planetR: 0.82, cx: 0.62 };
+    this.wallBlur = blurredWallpaper(this.canvas.width, this.canvas.height, this.wallpaperOpts, 22);
+    this.windowSource = null; // { root, cssW, cssH }: the window is painted from the DOM when drawn
     this.windowUV = { u0: 0.1, v0: 0.1, u1: 0.9, v1: 0.9 };
     this.showWindow = true;
   }
@@ -404,21 +413,22 @@ export class MacScreen {
     this.windowUV = { u0: x / W, v0: y / H, u1: (x + ww) / W, v1: (y + wh) / H };
   }
 
-  /** Lay out the window for this viewport and paint the portfolio into it at panel resolution. */
+  /** Lay out the window for this viewport; draw() paints the portfolio into it at panel resolution. */
   paintWindow(root, cssW, cssH) {
     this.layoutWindow(cssW / cssH);
-    paintPortfolioWindow(this.windowCanvas, root, cssW, cssH, this.windowPx.w / cssW);
+    this.windowSource = { root, cssW, cssH };
   }
 
   draw() {
     const { ctx, canvas } = this;
     const W = canvas.width;
     const H = canvas.height;
-    ctx.drawImage(this.wallpaper, 0, 0);
+    paintSpaceWallpaper(ctx, W, H, this.wallpaperOpts);
 
-    // window
-    const img = this.windowCanvas;
-    if (this.showWindow && img.width && img.height && this.windowPx) {
+    // window: painted from the live DOM into a temporary canvas, composited, then released
+    const src = this.showWindow && this.windowSource && this.windowPx ? this.windowSource : null;
+    const img = src ? paintPortfolioWindow(document.createElement('canvas'), src.root, src.cssW, src.cssH, this.windowPx.w / src.cssW) : null;
+    if (img?.width && img.height) {
       const { x, y, w, h } = this.windowPx;
       const r = this.radiusPx;
       ctx.save();
@@ -445,6 +455,7 @@ export class MacScreen {
       ctx.lineWidth = lw;
       ctx.stroke();
     }
+    if (img) img.width = img.height = 0; // release the temporary window image (~28 MB)
 
     this.#menuBar();
     this.#dock();
@@ -623,14 +634,9 @@ export class PhoneScreen {
     this.texture.flipY = false;
     this.texture.anisotropy = 16;
     this.texture.center.set(0.5, 0.5);
-    this.wallpaper = makeCanvas(this.canvas.width, this.canvas.height);
-    paintSpaceWallpaper(this.wallpaper.getContext('2d'), this.wallpaper.width, this.wallpaper.height, {
-      seed: 5,
-      planetY: 1.18,
-      planetR: 0.62,
-      cx: 0.5,
-    });
-    this.wallBlur = softBlur(this.wallpaper, 16);
+    // redrawn on each draw instead of kept as a second full-size copy (see MacScreen)
+    this.wallpaperOpts = { seed: 5, planetY: 1.18, planetR: 0.62, cx: 0.5 };
+    this.wallBlur = blurredWallpaper(this.canvas.width, this.canvas.height, this.wallpaperOpts, 16);
     this.lastMinute = -1;
 
     // The notification card. The portfolio "app" opens out of it, so its geometry, a snapshot
@@ -654,7 +660,7 @@ export class PhoneScreen {
     const W = canvas.width;
     const H = canvas.height;
     const hm = now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }).replace(/\s?[AP]M/i, '');
-    ctx.drawImage(this.wallpaper, 0, 0);
+    paintSpaceWallpaper(ctx, W, H, this.wallpaperOpts);
 
     // status bar
     ctx.save();

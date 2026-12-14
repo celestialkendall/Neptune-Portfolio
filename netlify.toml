@@ -10,18 +10,14 @@
   directory = "netlify/functions"
   node_bundler = "esbuild"
 
-# 3D models and logos rarely change: let browsers cache them (keeps repeat visits fast
-# and saves your bandwidth allowance). Built JS/CSS already have hashed filenames.
-[[headers]]
-  for = "/models/*"
-  [headers.values]
-    Cache-Control = "public, max-age=604800"
-
+# Logos rarely change: let browsers keep them for a week.
 [[headers]]
   for = "/logos/*"
   [headers.values]
     Cache-Control = "public, max-age=604800"
 
+# Built files, including the 3D models, have content-hashed names (e.g. macbook-BujqOL_q.glb),
+# so browsers can keep them for a year: a changed model gets a new name and is fetched fresh.
 [[headers]]
   for = "/assets/*"
   [headers.values]

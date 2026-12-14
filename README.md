@@ -52,7 +52,9 @@ Gist in your GitHub account (`STORAGE=gist`, for hosts without a persistent disk
 - Text (name, role, about, experience, skills): `src/content.js`
 - Logos: `src/work/tech-data.js` lists every language/engine/tool; run `npm run logos`
   after adding one to copy its official SVG into `public/logos`.
-- 3D models: `public/models/macbook.glb`, `public/models/iphone.glb`
+- 3D models: the originals live in `models-src/`. After replacing one, run `npm run models`: it
+  writes the losslessly compressed copies the site loads to `src/assets/models/` (lossless WebP
+  textures + lossless geometry, checked pixel-for-pixel and triangle-for-triangle).
 
 ## Deploy to Netlify (free, with a custom domain)
 
